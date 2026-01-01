@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>图片字幕生成器</title>
+<style>
+body{font-family:system-ui,Arial,Helvetica,"Noto Sans SC","Microsoft YaHei",sans-serif;margin:0;padding:24px;background:#f7f7f7;color:#222}
+h1{font-size:20px;margin:0 0 16px}
+.panel{background:#fff;border:1px solid #e5e5e5;border-radius:8px;padding:16px;margin-bottom:16px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:8px 0}
+label{font-size:14px;min-width:88px}
+input[type="text"],input[type="number"]{height:32px;border:1px solid #ddd;border-radius:6px;padding:0 10px;font-size:14px}
+input[type="file"]{font-size:14px}
+textarea{width:100%;min-height:140px;border:1px solid #ddd;border-radius:8px;padding:10px;font-size:14px;resize:vertical}
+button{height:36px;padding:0 14px;border:none;border-radius:6px;font-size:14px;cursor:pointer}
+.primary{background:#22c55e;color:#fff}
+.secondary{background:#16a34a;color:#fff}
+.danger{background:#ef4444;color:#fff}
+.preview{display:flex;justify-content:center;align-items:center;background:#fafafa;border:1px dashed #ddd;border-radius:8px;min-height:200px;overflow:hidden}
+canvas{max-width:100%;height:auto;display:block}
+.hint{font-size:12px;color:#666}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media(max-width:720px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<h1>图片字幕生成器</h1>
+<div class="panel">
+  <div class="row">
+    <label>选择文件</label>
+    <input id="fileInput" type="file" accept=".png,.jpg,.jpeg,.webp">
+  </div>
+  <div class="grid">
+    <div class="row">
+      <label>字幕高度(px)</label>
+      <input id="thInput" type="number" min="8" max="200" value="40">
+    </div>
+    <div class="row">
+      <label>字体大小(px)</label>
+      <input id="fsInput" type="number" min="8" max="200" value="20">
+    </div>
+    <div class="row">
+      <label>字体颜色</label>
+      <input id="fillColorInput" type="text" value="#ffffff" placeholder="#ffffff 或 rgba(...)">
+    </div>
+    <div class="row">
+      <label>轮廓颜色</label>
+      <input id="strokeColorInput" type="text" value="#000000" placeholder="#000000 或 rgba(...)">
+    </div>
+  </div>
+  <div class="row">
+    <label>字幕文本</label>
+  </div>
+  <textarea id="textInput" placeholder="每行一条字幕，按 Enter 换行">别吵
+我在给自己写钓鱼网站呢
+对，这年头
+咱们猫咪都能自己写代码了</textarea>
+  <div class="row">
+    <button id="generateBtn" class="primary">生成字幕图片</button>
+    <button id="saveBtn" class="secondary">保存图片</button>
+    <span id="msg" class="hint"></span>
+  </div>
+</div>
+<div class="panel preview">
+  <canvas id="canvas"></canvas>
+</div>
+<script>
+const fileInput=document.getElementById("fileInput");
+const thInput=document.getElementById("thInput");
+const fsInput=document.getElementById("fsInput");
+const fillColorInput=document.getElementById("fillColorInput");
+const strokeColorInput=document.getElementById("strokeColorInput");
+const textInput=document.getElementById("textInput");
+const generateBtn=document.getElementById("generateBtn");
+const saveBtn=document.getElementById("saveBtn");
+const canvas=document.getElementById("canvas");
+const ctx=canvas.getContext("2d");
+const state={img:null,w:0,h:0};
+function isColorValid(v){if(!v)return false;const s=v.trim().toLowerCase();if(/^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(s))return true;if(/^rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+(?:\s*,\s*(0|1|0?\.\d+))?\s*\)$/.test(s))return true;return false}
+function readFileAsync(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=e=>reject(e);reader.readAsDataURL(file);});}
+async function loadImage(file){const url=await readFileAsync(file);return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=e=>reject(e);img.src=url;});}
+function draw(){if(!state.img){setMsg("请先选择图片");return}const th=parseFloat(thInput.value);const fs=parseFloat(fsInput.value);const fill=fillColorInput.value.trim();const stroke=strokeColorInput.value.trim();if(!(th>=8&&th<=200)){setMsg("字幕高度需在 8–200 之间");return}if(!(fs>=8&&fs<=200)){setMsg("字体大小需在 8–200 之间");return}if(!isColorValid(fill)){setMsg("字体颜色不合法");return}if(!isColorValid(stroke)){setMsg("轮廓颜色不合法");return}const lines=textInput.value.replace(/\r\n/g,"\n").split("\n");const lg=0;const w=state.img.width;const h=state.img.height;const n=lines.length;canvas.width=w;canvas.height=h+(n-1)*(th+lg);ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(state.img,0,0,w,h);const bg="rgba(0,0,0,0.6)";ctx.textAlign="center";ctx.textBaseline="middle";ctx.font=`${fs}px system-ui, Arial, Helvetica, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif`;ctx.lineWidth=Math.max(1,fs/10);const y1=h-th;ctx.fillStyle=bg;ctx.fillRect(0,y1,w,th);const line1=lines[0]||"";if(line1.trim().length>0){ctx.strokeStyle=stroke;ctx.fillStyle=fill;const tx=w/2;const ty=y1+th/2;ctx.strokeText(line1.trim(),tx,ty);ctx.fillText(line1.trim(),tx,ty);}for(let i=1;i<n;i++){const y=h+lg+(i-1)*(th+lg);ctx.drawImage(state.img,0,h-th,w,th,0,y,w,th);ctx.fillStyle=bg;ctx.fillRect(0,y,w,th);const line=lines[i];if(line&&line.trim().length>0){ctx.strokeStyle=stroke;ctx.fillStyle=fill;const tx=w/2;const ty=y+th/2;ctx.strokeText(line.trim(),tx,ty);ctx.fillText(line.trim(),tx,ty);}}setMsg("已生成预览");
+}
+function setMsg(t){document.getElementById("msg").textContent=t}
+fileInput.addEventListener("change",async(e)=>{const f=e.target.files&&e.target.files[0];if(!f){setMsg("未选择文件");return}const ok=["image/png","image/jpeg","image/jpg","image/webp"].includes(f.type);if(!ok){setMsg("仅支持 png/jpg/jpeg/webp");return}if(f.size>10*1024*1024){setMsg("文件超出限制（10MB）");return}try{const img=await loadImage(f);state.img=img;state.w=img.width;state.h=img.height;setMsg("图片已加载");draw();}catch(err){setMsg("图片加载失败");}
+});
+generateBtn.addEventListener("click",()=>{draw();});
+saveBtn.addEventListener("click",()=>{if(!state.img){setMsg("请先选择图片");return}const url=canvas.toDataURL("image/png");const a=document.createElement("a");a.href=url;a.download=`subtitle_${Date.now()}.png`;document.body.appendChild(a);a.click();a.remove();setMsg("已保存 PNG");});
+</script>
+</body>
+</html>
